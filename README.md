@@ -66,6 +66,8 @@ ASAS_DRY_RUN=true asas-api
 
 Then open `http://127.0.0.1:8000/docs`. Use `GET /health` and `POST /v1/chat`.
 
+**Deployment security:** the API currently has no authentication, per-user quotas, or rate limiting. Keep the default `127.0.0.1` bind for local use. Do not expose it publicly or set `ASAS_HOST=0.0.0.0` on an untrusted network until authentication, TLS termination, request throttling, and abuse monitoring are implemented.
+
 For real inference, set `ASAS_DRY_RUN=false`, provide `ASAS_MODEL_ID`, install the optional model dependencies, and ensure the assigned runtime has sufficient memory.
 
 ## Google Colab workflow
