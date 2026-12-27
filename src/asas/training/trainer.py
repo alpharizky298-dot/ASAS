@@ -6,47 +6,89 @@ from typing import Any
 
 import torch
 from torch.utils.data import Dataset
-from transformers import (
-    AutoModelForCausalLM,
-    AutoTokenizer,
-    DataCollatorForLanguageModeling,
-    Trainer,
-    TrainingArguments,
-)
+from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 
 
 class PromptDataset(Dataset):
+    """Chat-formatted SFT data with loss applied to assistant tokens only."""
+
     def __init__(self, path: str, tokenizer: Any, max_length: int):
-        self.rows = []
+        self.rows: list[dict[str, torch.Tensor]] = []
         self.tokenizer = tokenizer
         self.max_length = max_length
         with Path(path).open("r", encoding="utf-8") as stream:
-            for line in stream:
-                if line.strip():
-                    row = json.loads(line)
-                    text = (
-                        f"### User\n{row['prompt'].strip()}\n\n"
-                        f"### Assistant\n{row['response'].strip()}{tokenizer.eos_token or ''}"
+            for line_number, line in enumerate(stream, start=1):
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                prompt = str(row["prompt"]).strip()
+                response = str(row["response"]).strip()
+                if not prompt or not response:
+                    raise ValueError(f"Empty prompt/response at JSONL line {line_number}")
+
+                prompt_ids = tokenizer.apply_chat_template(
+                    [{"role": "user", "content": prompt}],
+                    tokenize=True,
+                    add_generation_prompt=True,
+                    enable_thinking=False,
+                )
+                full_ids = tokenizer.apply_chat_template(
+                    [
+                        {"role": "user", "content": prompt},
+                        {"role": "assistant", "content": response},
+                    ],
+                    tokenize=True,
+                    add_generation_prompt=False,
+                    enable_thinking=False,
+                )
+                prompt_len = min(len(prompt_ids), len(full_ids))
+                if len(full_ids) > max_length:
+                    response_ids = full_ids[prompt_len:]
+                    keep_prompt = max(0, max_length - min(len(response_ids), max_length))
+                    full_ids = full_ids[:keep_prompt] + response_ids[-(max_length - keep_prompt):]
+                    prompt_len = min(keep_prompt, len(full_ids))
+                if len(full_ids) <= prompt_len:
+                    raise ValueError(
+                        f"Response was truncated away at JSONL line {line_number}; "
+                        "increase max_length or shorten the prompt."
                     )
-                    self.rows.append(text)
+                input_ids = torch.tensor(full_ids, dtype=torch.long)
+                labels = input_ids.clone()
+                labels[:prompt_len] = -100
+                self.rows.append(
+                    {
+                        "input_ids": input_ids,
+                        "attention_mask": torch.ones_like(input_ids),
+                        "labels": labels,
+                    }
+                )
 
     def __len__(self) -> int:
         return len(self.rows)
 
     def __getitem__(self, index: int) -> dict[str, torch.Tensor]:
-        encoded = self.tokenizer(
-            self.rows[index],
-            truncation=True,
-            max_length=self.max_length,
-            padding="max_length",
-            return_tensors="pt",
-        )
-        item = {key: value.squeeze(0) for key, value in encoded.items()}
-        item["labels"] = item["input_ids"].clone()
-        if "attention_mask" in item:
-            item["labels"][item["attention_mask"] == 0] = -100
-        return item
+        return self.rows[index]
+
+
+class AssistantOnlyCollator:
+    """Pads inputs while preserving assistant-only labels."""
+
+    def __init__(self, tokenizer: Any):
+        self.pad_token_id = tokenizer.pad_token_id
+
+    def __call__(self, features: list[dict[str, torch.Tensor]]) -> dict[str, torch.Tensor]:
+        max_len = max(item["input_ids"].shape[0] for item in features)
+        batch_size = len(features)
+        input_ids = torch.full((batch_size, max_len), self.pad_token_id, dtype=torch.long)
+        attention_mask = torch.zeros((batch_size, max_len), dtype=torch.long)
+        labels = torch.full((batch_size, max_len), -100, dtype=torch.long)
+        for index, item in enumerate(features):
+            length = item["input_ids"].shape[0]
+            input_ids[index, :length] = item["input_ids"]
+            attention_mask[index, :length] = item["attention_mask"]
+            labels[index, :length] = item["labels"]
+        return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
 
 
 def run_training(config: dict[str, Any], data_path: str) -> None:
@@ -60,6 +102,7 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
     if use_4bit:
         try:
             from transformers import BitsAndBytesConfig
+            import bitsandbytes  # noqa: F401
         except ImportError as exc:
             raise RuntimeError("4-bit training requires compatible bitsandbytes.") from exc
         model_kwargs["quantization_config"] = BitsAndBytesConfig(
@@ -68,7 +111,7 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
             bnb_4bit_compute_dtype=torch.float16,
             bnb_4bit_use_double_quant=True,
         )
-        model_kwargs["device_map"] = "auto"
+        model_kwargs["device_map"] = {"": 0} if torch.cuda.is_available() else "auto"
 
     model = AutoModelForCausalLM.from_pretrained(model_id, **model_kwargs)
     if use_4bit:
@@ -115,7 +158,7 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
         model=model,
         args=training_args,
         train_dataset=dataset,
-        data_collator=DataCollatorForLanguageModeling(tokenizer=tokenizer, mlm=False),
+        data_collator=AssistantOnlyCollator(tokenizer),
     )
     trainer.train()
     trainer.save_model(output_dir)
