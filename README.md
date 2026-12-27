@@ -4,11 +4,22 @@
 
 ASAS is an open-source AI engineering project for a general-purpose assistant, with focused development and evaluation in mathematics, physics, science, programming, and everyday reasoning.
 
-## Model size target
+## Compute target: Google Colab
 
-ASAS targets **approximately 10 GB for the downloadable model-weight files**. This is a storage target, not a RAM/VRAM requirement or a guarantee that every 10 GB model will fit a particular device.
+ASAS is designed to be developed and tested in **Google Colab**, including constrained GPU sessions. The project does not require training a foundation model from scratch.
 
-The initial deployment strategy is to evaluate compatible pretrained models in the roughly 10–14B parameter class using 4-bit quantization. Actual download size depends on architecture, quantization format, tokenizer, metadata, and packaging. The chosen model ID remains configurable; no weights are bundled in this Git repository.
+- **Default starting point:** a 4B-class pretrained model, loaded in 4-bit for inference and QLoRA experiments.
+- **Optional upgrade:** an 8B-class model only when the assigned GPU has enough memory.
+- **Training strategy:** parameter-efficient LoRA/QLoRA, short context lengths, small batches, gradient checkpointing, and resumable checkpoints.
+- **Fallback:** CPU smoke tests and smaller-model tests when a GPU is unavailable.
+
+Google Colab does not guarantee a particular GPU or uninterrupted runtime; available hardware and usage limits vary. Always inspect the runtime before selecting a model or launching training.
+
+### Initial base-model candidate
+
+The first candidate for evaluation is **Qwen/Qwen3-4B** (Apache-2.0 model card). It is a pretrained 4B-parameter model, not an ASAS-trained model. The exact model revision, license, tokenizer, memory use, and benchmark performance must be recorded before an ASAS release.
+
+An 8B model is an optional experiment, not the baseline requirement. Do not assume it will fit every Colab GPU.
 
 > **Current status:** ASAS is an engineering foundation, not a newly pretrained foundation model. It integrates a separately licensed pretrained model and provides ASAS-owned inference, data validation, fine-tuning, and evaluation tooling.
 
@@ -27,7 +38,7 @@ Client -> FastAPI -> ASAS inference interface -> selected pretrained model
                          |
           +--------------+----------------+
           |              |                |
-      Data tools     LoRA training     Evaluation
+      Data tools     LoRA/QLoRA        Evaluation
 ```
 
 ## Quick start
@@ -45,7 +56,7 @@ pip install -e ".[dev]"
 cp .env.example .env
 ```
 
-Set `ASAS_MODEL_ID` in `.env` to a model you are permitted to use. The repository intentionally does not silently download multi-gigabyte weights.
+Set `ASAS_MODEL_ID` in `.env` to a model you are permitted to use. The repository intentionally does not silently download model weights.
 
 Start in API dry-run mode (no model download):
 
@@ -55,7 +66,18 @@ ASAS_DRY_RUN=true asas-api
 
 Then open `http://127.0.0.1:8000/docs`. Use `GET /health` and `POST /v1/chat`.
 
-For real inference, set `ASAS_DRY_RUN=false`, provide `ASAS_MODEL_ID`, install the optional model dependencies, and ensure the machine has sufficient memory and compatible hardware.
+For real inference, set `ASAS_DRY_RUN=false`, provide `ASAS_MODEL_ID`, install the optional model dependencies, and ensure the assigned runtime has sufficient memory.
+
+## Google Colab workflow
+
+1. Open a notebook and select a GPU runtime if available.
+2. Run `nvidia-smi` and inspect the reported GPU and memory.
+3. Start with the 4B candidate and a short context length.
+4. Run the inference smoke test before preparing datasets or fine-tuning.
+5. Use QLoRA for adaptation; save checkpoints to persistent storage because Colab runtimes can disconnect.
+6. Record GPU type, peak memory, runtime duration, model revision, and experiment configuration.
+
+Do not assume that a Colab session will always provide the same GPU. Reduce context length, batch size, or model size when memory is insufficient.
 
 ## Dataset format
 
@@ -73,7 +95,7 @@ asas-data validate data/sample.jsonl
 
 Only use datasets you have permission to process. Preserve source URLs, license evidence, collection dates, and filtering notes. Do not include private or sensitive personal data.
 
-## LoRA fine-tuning
+## LoRA/QLoRA fine-tuning
 
 Install training extras with `pip install -e ".[training,dev]"`. Review `configs/training.yaml`, then run:
 
@@ -81,7 +103,7 @@ Install training extras with `pip install -e ".[training,dev]"`. Review `configs
 asas-train --config configs/training.yaml --data data/train.jsonl
 ```
 
-Fine-tuning requires suitable compute. Quantized inference and LoRA training have different memory requirements; a 10 GB weight file does not imply that training fits into 10 GB of RAM or VRAM.
+Fine-tuning has different memory requirements from inference. Start with a small dataset, short sequence length, batch size 1, and gradient checkpointing. Do not start a long run until the smoke test and validation checks pass.
 
 ## Evaluation and tests
 
@@ -99,11 +121,12 @@ The included evaluator is a basic normalized exact-match baseline, not a complet
 - [x] Dataset JSONL validation
 - [x] LoRA fine-tuning entry point
 - [x] Baseline evaluation CLI and automated tests
-- [ ] Select the first base model after license, download-size, and hardware review
+- [ ] Validate the 4B candidate in a real Colab GPU session
+- [ ] Make QLoRA training resumable and memory-aware
 - [ ] Build audited math, physics, and general-purpose datasets
 - [ ] Establish reproducible benchmark baselines
 - [ ] Train and publish adapter experiment cards
-- [ ] Optimize deployment and monitoring
+- [ ] Test optional 8B configuration on suitable hardware
 
 ## Model and dataset licensing
 
