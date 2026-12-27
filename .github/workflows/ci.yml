@@ -21,5 +21,20 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+      - name: Compile Python sources
+        run: python -m compileall -q src
+      - name: Validate Colab notebook JSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("notebooks/ASAS_Colab.ipynb")
+          notebook = json.loads(path.read_text(encoding="utf-8"))
+          assert notebook["nbformat"] == 4
+          assert notebook["cells"], "Notebook has no cells"
+          assert any("Qwen/Qwen3-4B" in "".join(cell.get("source", [])) for cell in notebook["cells"])
+          print(f"Notebook valid: {len(notebook['cells'])} cells")
+          PY
       - name: Test
         run: pytest -q
