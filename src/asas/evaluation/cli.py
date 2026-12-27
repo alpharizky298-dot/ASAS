@@ -12,13 +12,29 @@ def main() -> None:
     parser.add_argument("--output", default="reports/eval.json")
     args = parser.parse_args()
     count, errors = validate_jsonl(args.input)
-    if errors:
-        raise SystemExit("\n".join(errors))
-    records = [json.loads(line) for line in Path(args.input).read_text(encoding="utf-8").splitlines() if line.strip()]
-    if not all(isinstance(row.get("prediction"), str) for row in records):
-        raise SystemExit("Every evaluation record must also contain a string 'prediction' field.")
-    score = sum(exact_match(row["prediction"], row["response"]) for row in records) / max(count, 1)
-    result = {"records": count, "normalized_exact_match": score, "warning": "Baseline metric only; not a complete capability evaluation."}
+    if errors or count == 0:
+        details = "\n".join(errors) if errors else "Evaluation dataset contains no records."
+        raise SystemExit(details)
+    records = [
+        json.loads(line)
+        for line in Path(args.input).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    invalid_predictions = [
+        index + 1 for index, row in enumerate(records)
+        if not isinstance(row.get("prediction"), str) or not row["prediction"].strip()
+    ]
+    if invalid_predictions:
+        raise SystemExit(
+            "Every evaluation record must contain a non-empty string 'prediction'. "
+            f"Invalid record indexes: {invalid_predictions}"
+        )
+    score = sum(exact_match(row["prediction"], row["response"]) for row in records) / count
+    result = {
+        "records": count,
+        "normalized_exact_match": score,
+        "warning": "Baseline metric only; not a complete capability evaluation.",
+    }
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2), encoding="utf-8")
