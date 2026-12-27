@@ -39,3 +39,15 @@ def test_split_rejects_invalid_ratios(tmp_path):
     source.write_text(json.dumps({"prompt": "Q", "response": "A"}) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Ratios"):
         split_jsonl(str(source), str(tmp_path / "out"), train_ratio=0.9, validation_ratio=0.2)
+
+def test_split_refuses_held_out_benchmark_data(tmp_path):
+    source = tmp_path / "benchmark.jsonl"
+    row = {
+        "prompt": "benchmark question",
+        "response": "reference",
+        "split": "held_out",
+        "benchmark_version": "core-v1",
+    }
+    source.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="held-out benchmark"):
+        split_jsonl(str(source), str(tmp_path / "out"))
