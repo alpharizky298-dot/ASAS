@@ -105,6 +105,14 @@ Install training extras with `pip install -e ".[training,dev]"`. Review `configs
 asas-train --config configs/training.yaml --data data/train.jsonl
 ```
 
+Resume from a saved Hugging Face Trainer checkpoint after an interrupted run:
+
+```bash
+asas-train --config configs/training.yaml --data data/train.jsonl --resume-from-checkpoint adapters/asas-lora/checkpoint-50
+```
+
+Use the exact checkpoint directory created by the same run/configuration. Checkpoints and adapters are ignored by Git and should be stored on persistent storage (for example, Google Drive in Colab).
+
 Fine-tuning has different memory requirements from inference. Start with a small dataset, short sequence length, batch size 1, and gradient checkpointing. Do not start a long run until the smoke test and validation checks pass.
 
 ## Evaluation and tests
@@ -126,7 +134,9 @@ The included evaluator is a basic normalized exact-match baseline, not a complet
 - [ ] Validate the 4B candidate in a real Colab GPU session
 - [x] Add a Colab inference and QLoRA smoke-test notebook
 - [ ] Verify QLoRA smoke test on an actual Colab GPU
-- [ ] Make QLoRA training resumable and memory-aware
+- [x] Add explicit QLoRA checkpoint-resume support
+- [ ] Verify checkpoint resume on an actual Colab GPU
+- [ ] Improve memory-aware batch/context fallback
 - [ ] Build audited math, physics, and general-purpose datasets
 - [ ] Establish reproducible benchmark baselines
 - [ ] Train and publish adapter experiment cards
