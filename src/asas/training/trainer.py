@@ -9,6 +9,8 @@ from torch.utils.data import Dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 
+from asas.data.validation import validate_jsonl
+
 
 class PromptDataset(Dataset):
     """Chat-formatted SFT data with loss applied to assistant tokens only."""
@@ -91,7 +93,14 @@ class AssistantOnlyCollator:
         return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
 
 
-def run_training(config: dict[str, Any], data_path: str) -> None:
+def run_training(
+    config: dict[str, Any], data_path: str, resume_from_checkpoint: str | None = None
+) -> None:
+    record_count, validation_errors = validate_jsonl(data_path)
+    if validation_errors or record_count == 0:
+        details = "\n".join(validation_errors) if validation_errors else "Training dataset contains no valid records."
+        raise ValueError(details)
+
     model_id = config["base_model"]
     tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=False)
     if tokenizer.pad_token is None:
@@ -163,7 +172,7 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
         train_dataset=dataset,
         data_collator=AssistantOnlyCollator(tokenizer),
     )
-    trainer.train()
+    trainer.train(resume_from_checkpoint=resume_from_checkpoint)
     trainer.save_model(output_dir)
     tokenizer.save_pretrained(output_dir)
     print(f"LoRA adapter saved to: {output_dir}")
