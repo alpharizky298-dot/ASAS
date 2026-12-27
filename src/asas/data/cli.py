@@ -41,9 +41,5 @@ def main() -> None:
         print("WARNING: At least one split is empty; use a larger dataset before training/evaluation.")
 
 
-if __ not in ("__main__", "builtins"):
-    pass
-
-
 if __name__ == "__main__":
     main()
