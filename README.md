@@ -91,11 +91,14 @@ JSONL, one record per line:
 {"prompt":"Explain the Pythagorean theorem.","response":"In a right triangle...","source":"dataset-name","license":"CC-BY-4.0"}
 ```
 
-Validate:
+Validate and create deterministic prompt-grouped splits:
 
 ```bash
 asas-data validate data/sample.jsonl
+asas-data split data/curated.jsonl --output-dir data/splits --seed 42
 ```
+
+The splitter deduplicates identical normalized prompts, rejects conflicting duplicate prompts, and keeps each prompt in only one split. It refuses files marked as held-out benchmarks. Small datasets can produce an empty split; inspect the counts and use a sufficiently large, representative dataset before training.
 
 Only use datasets you have permission to process. Preserve source URLs, license evidence, collection dates, and filtering notes. Do not include private or sensitive personal data.
 
@@ -124,7 +127,7 @@ asas-eval --input data/eval.jsonl --output reports/eval.json
 pytest
 ```
 
-The included evaluator is a basic normalized exact-match baseline, not a complete measure of reasoning or intelligence. Add carefully designed math, physics, general reasoning, factuality, and safety benchmarks before publishing capability claims.
+The included evaluator reports normalized exact match overall and by domain. The starter [core-v1 benchmark](data/benchmarks/README.md) contains 18 held-out math, physics, and general questions. It is only a smoke benchmark; do not use its small sample to claim model capability. Benchmark records are blocked from the training pipeline.
 
 ## Roadmap
 
