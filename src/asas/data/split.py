@@ -30,6 +30,11 @@ def split_jsonl(
         if not line.strip():
             continue
         row = json.loads(line)
+        if row.get("split") == "held_out" or row.get("benchmark_version"):
+            raise ValueError(
+                f"Refusing to split held-out benchmark data at line {line_number}; "
+                "benchmark records must never enter training datasets."
+            )
         key = normalize(row["prompt"])
         response = normalize(row["response"])
         if key in seen:
@@ -55,6 +60,7 @@ def split_jsonl(
             split = "validation"
         else:
             split = "test"
+        row["split"] = split
         buckets[split].append(row)
 
     target = Path(output_dir)
