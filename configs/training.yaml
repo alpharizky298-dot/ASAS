@@ -1,16 +1,17 @@
-base_model: ""
+base_model: "Qwen/Qwen3-4B"
 output_dir: "adapters/asas-lora"
-max_length: 1024
+max_length: 512
 num_train_epochs: 1
 learning_rate: 0.0001
 per_device_train_batch_size: 1
 gradient_accumulation_steps: 8
-logging_steps: 10
-save_steps: 100
+gradient_checkpointing: true
+logging_steps: 5
+save_steps: 50
 max_steps: -1
-load_in_4bit: false
+load_in_4bit: true
 lora:
-  r: 16
-  alpha: 32
+  r: 8
+  alpha: 16
   dropout: 0.05
   target_modules: ["q_proj", "k_proj", "v_proj", "o_proj"]
