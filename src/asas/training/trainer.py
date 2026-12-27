@@ -98,6 +98,8 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
         tokenizer.pad_token = tokenizer.eos_token
 
     use_4bit = bool(config.get("load_in_4bit", True))
+    if use_4bit and not torch.cuda.is_available():
+        raise RuntimeError("QLoRA 4-bit training requires a CUDA GPU. Select a GPU runtime in Colab.")
     model_kwargs: dict[str, Any] = {"trust_remote_code": False}
     if use_4bit:
         try:
@@ -122,6 +124,7 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
     elif config.get("gradient_checkpointing", True):
         model.gradient_checkpointing_enable()
 
+    model.config.use_cache = False
     lora = config.get("lora", {})
     model = get_peft_model(
         model,
