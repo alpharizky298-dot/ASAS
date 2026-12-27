@@ -70,7 +70,9 @@ For real inference, set `ASAS_DRY_RUN=false`, provide `ASAS_MODEL_ID`, install t
 
 ## Google Colab workflow
 
-1. Open a notebook and select a GPU runtime if available.
+Start with the ready-to-run [ASAS Colab notebook](notebooks/ASAS_Colab.ipynb) (open the file on GitHub, then choose **Open in Colab** or download it and upload to Colab). It checks the runtime, runs a 4-bit inference smoke test, validates a small JSONL dataset, and attempts a two-step QLoRA pipeline check. The two-step run is only a pipeline test, not useful final training.
+
+1. Open the notebook and select a GPU runtime if available.
 2. Run `nvidia-smi` and inspect the reported GPU and memory.
 3. Start with the 4B candidate and a short context length.
 4. Run the inference smoke test before preparing datasets or fine-tuning.
@@ -122,6 +124,8 @@ The included evaluator is a basic normalized exact-match baseline, not a complet
 - [x] LoRA fine-tuning entry point
 - [x] Baseline evaluation CLI and automated tests
 - [ ] Validate the 4B candidate in a real Colab GPU session
+- [x] Add a Colab inference and QLoRA smoke-test notebook
+- [ ] Verify QLoRA smoke test on an actual Colab GPU
 - [ ] Make QLoRA training resumable and memory-aware
 - [ ] Build audited math, physics, and general-purpose datasets
 - [ ] Establish reproducible benchmark baselines
