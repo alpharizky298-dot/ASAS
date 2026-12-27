@@ -12,7 +12,9 @@ def main() -> None:
     print(f"Valid records: {count}")
     for error in errors:
         print(f"ERROR: {error}")
-    if errors:
+    if errors or count == 0:
+        if count == 0 and not errors:
+            print("ERROR: Dataset contains no valid records.")
         raise SystemExit(1)
 
 
