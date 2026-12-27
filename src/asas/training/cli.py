@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 import yaml
@@ -25,13 +24,10 @@ def main() -> None:
     base_model = config.get("base_model") or ""
     if not base_model:
         raise SystemExit("Set base_model in the training YAML after reviewing model license.")
-    try:
-        from asas.training.trainer import run_training
-    except ImportError as exc:
-        raise SystemExit("Install training extras: pip install -e '.[training]'") from exc
+    from asas.training.trainer import run_training
 
     run_training(config=config, data_path=args.data)
-    
+
 
 if __name__ == "__main__":
     main()
