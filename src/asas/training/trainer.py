@@ -45,11 +45,18 @@ class PromptDataset(Dataset):
                     enable_thinking=False,
                 )
                 prompt_len = min(len(prompt_ids), len(full_ids))
+                if full_ids[:prompt_len] != prompt_ids[:prompt_len]:
+                    raise ValueError(
+                        f"Chat-template prompt prefix mismatch at JSONL line {line_number}; "
+                        "cannot safely mask assistant-only labels."
+                    )
                 if len(full_ids) > max_length:
                     response_ids = full_ids[prompt_len:]
-                    keep_prompt = max(0, max_length - min(len(response_ids), max_length))
-                    full_ids = full_ids[:keep_prompt] + response_ids[-(max_length - keep_prompt):]
-                    prompt_len = min(keep_prompt, len(full_ids))
+                    # Keep the beginning of the assistant answer; trim prompt from the left.
+                    response_keep = min(len(response_ids), max_length)
+                    prompt_keep = max_length - response_keep
+                    full_ids = full_ids[max(0, prompt_len - prompt_keep):prompt_len] + response_ids[:response_keep]
+                    prompt_len = min(prompt_keep, len(full_ids))
                 if len(full_ids) <= prompt_len:
                     raise ValueError(
                         f"Response was truncated away at JSONL line {line_number}; "
