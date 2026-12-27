@@ -40,8 +40,11 @@ class InferenceEngine:
         if self.load_in_4bit:
             try:
                 from transformers import BitsAndBytesConfig
+                import bitsandbytes  # noqa: F401
             except ImportError as exc:
-                raise RuntimeError("4-bit loading requires a compatible bitsandbytes install.") from exc
+                raise RuntimeError(
+                    "4-bit loading requires compatible bitsandbytes. Install the model extras."
+                ) from exc
             kwargs["quantization_config"] = BitsAndBytesConfig(
                 load_in_4bit=True,
                 bnb_4bit_quant_type="nf4",
@@ -49,21 +52,33 @@ class InferenceEngine:
                 bnb_4bit_use_double_quant=True,
             )
         self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, trust_remote_code=False)
+        if self._tokenizer.pad_token_id is None:
+            self._tokenizer.pad_token = self._tokenizer.eos_token
         self._model = AutoModelForCausalLM.from_pretrained(self.model_id, **kwargs)
+        self._model.eval()
 
     def generate(self, prompt: str, config: GenerationConfig | None = None) -> str:
         self.load()
         cfg = config or GenerationConfig()
-        inputs = self._tokenizer(prompt, return_tensors="pt")
-        inputs = {k: v.to(self._model.device) for k, v in inputs.items()}
+        messages = [{"role": "user", "content": prompt}]
+        input_ids = self._tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            enable_thinking=False,
+            return_tensors="pt",
+        ).to(self._model.device)
         kwargs: dict[str, Any] = {
+            "input_ids": input_ids,
             "max_new_tokens": cfg.max_new_tokens,
             "do_sample": cfg.temperature > 0,
-            "top_p": cfg.top_p,
-            "pad_token_id": self._tokenizer.eos_token_id,
+            "pad_token_id": self._tokenizer.pad_token_id,
+            "eos_token_id": self._tokenizer.eos_token_id,
         }
         if cfg.temperature > 0:
             kwargs["temperature"] = cfg.temperature
-        output = self._model.generate(**inputs, **kwargs)
-        new_tokens = output[0][inputs["input_ids"].shape[1]:]
+            kwargs["top_p"] = cfg.top_p
+        with __import__("torch").inference_mode():
+            output = self._model.generate(**kwargs)
+        new_tokens = output[0][input_ids.shape[1]:]
         return self._tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
