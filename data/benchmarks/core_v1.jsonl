@@ -1,0 +1,18 @@
+{"id":"MATH-001","domain":"math","prompt":"Hitung 17 × 19.","response":"323","split":"held_out","benchmark_version":"core-v1"}
+{"id":"MATH-002","domain":"math","prompt":"Selesaikan 3x − 7 = 11.","response":"x = 6","split":"held_out","benchmark_version":"core-v1"}
+{"id":"MATH-003","domain":"math","prompt":"Turunan pertama f(x) = x³.","response":"f'(x) = 3x²","split":"held_out","benchmark_version":"core-v1"}
+{"id":"MATH-004","domain":"math","prompt":"Integral tak tentu dari 2x.","response":"x² + C","split":"held_out","benchmark_version":"core-v1"}
+{"id":"MATH-005","domain":"math","prompt":"Jika peluang A = 0,2 dan B = 0,5 saling independen, berapa P(A dan B)?","response":"0,1","split":"held_out","benchmark_version":"core-v1"}
+{"id":"MATH-006","domain":"math","prompt":"Akar-akar persamaan x² − 5x + 6 = 0.","response":"x = 2 atau x = 3","split":"held_out","benchmark_version":"core-v1"}
+{"id":"PHY-001","domain":"physics","prompt":"Benda bermassa 2 kg mengalami percepatan 3 m/s². Berapa resultan gayanya?","response":"6 N","split":"held_out","benchmark_version":"core-v1"}
+{"id":"PHY-002","domain":"physics","prompt":"Satuan SI untuk energi adalah apa?","response":"joule (J)","split":"held_out","benchmark_version":"core-v1"}
+{"id":"PHY-003","domain":"physics","prompt":"Kecepatan berubah dari 5 m/s menjadi 17 m/s dalam 4 s. Berapa percepatan rata-ratanya?","response":"3 m/s²","split":"held_out","benchmark_version":"core-v1"}
+{"id":"PHY-004","domain":"physics","prompt":"Berapa energi kinetik benda bermassa 2 kg yang bergerak 3 m/s?","response":"9 J","split":"held_out","benchmark_version":"core-v1"}
+{"id":"PHY-005","domain":"physics","prompt":"Apa hubungan tegangan, arus, dan hambatan menurut hukum Ohm?","response":"V = I R","split":"held_out","benchmark_version":"core-v1"}
+{"id":"PHY-006","domain":"physics","prompt":"Berapa periode gelombang dengan frekuensi 5 Hz?","response":"0,2 s","split":"held_out","benchmark_version":"core-v1"}
+{"id":"GEN-001","domain":"general","prompt":"Apa ibu kota Jepang?","response":"Tokyo","split":"held_out","benchmark_version":"core-v1"}
+{"id":"GEN-002","domain":"general","prompt":"Sebutkan tiga wujud zat yang umum dipelajari.","response":"Padat, cair, dan gas","split":"held_out","benchmark_version":"core-v1"}
+{"id":"GEN-003","domain":"general","prompt":"Apa fungsi utama DNS di internet?","response":"Menerjemahkan nama domain menjadi alamat IP","split":"held_out","benchmark_version":"core-v1"}
+{"id":"GEN-004","domain":"general","prompt":"Bahasa pemrograman yang umum digunakan untuk machine learning dan memiliki sintaks sederhana?","response":"Python","split":"held_out","benchmark_version":"core-v1"}
+{"id":"GEN-005","domain":"general","prompt":"Apa arti singkatan CPU?","response":"Central Processing Unit","split":"held_out","benchmark_version":"core-v1"}
+{"id":"GEN-006","domain":"general","prompt":"Jika sebuah sumber tidak cukup untuk memastikan klaim, apa respons yang tepat?","response":"Nyatakan ketidakpastian dan jangan mengarang fakta","split":"held_out","benchmark_version":"core-v1"}
