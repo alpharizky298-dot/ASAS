@@ -30,10 +30,22 @@ def main() -> None:
             f"Invalid record indexes: {invalid_predictions}"
         )
     score = sum(exact_match(row["prediction"], row["response"]) for row in records) / count
+    domain_scores: dict[str, dict[str, float | int]] = {}
+    for row in records:
+        domain = str(row.get("domain", "unspecified")).strip().lower() or "unspecified"
+        bucket = domain_scores.setdefault(domain, {"records": 0, "exact_matches": 0})
+        bucket["records"] += 1
+        bucket["exact_matches"] += int(exact_match(row["prediction"], row["response"]))
+    for bucket in domain_scores.values():
+        bucket["normalized_exact_match"] = bucket["exact_matches"] / bucket["records"]
     result = {
         "records": count,
         "normalized_exact_match": score,
-        "warning": "Baseline metric only; not a complete capability evaluation.",
+        "by_domain": domain_scores,
+        "warning": (
+            "Exact match is a strict baseline. It does not measure reasoning quality, "
+            "partial correctness, calibration, or factuality."
+        ),
     }
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
