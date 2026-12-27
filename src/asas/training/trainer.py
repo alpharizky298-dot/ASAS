@@ -108,6 +108,17 @@ def run_training(
         details = "\n".join(validation_errors) if validation_errors else "Training dataset contains no valid records."
         raise ValueError(details)
 
+    # Keep benchmark/test material out of optimization data even if passed by mistake.
+    with Path(data_path).open("r", encoding="utf-8") as stream:
+        for line_number, line in enumerate(stream, start=1):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if row.get("split") == "held_out" or row.get("benchmark_version"):
+                raise ValueError(
+                    f"Refusing to train on held-out benchmark data at line {line_number}."
+                )
+
     model_id = config["base_model"]
     tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=False)
     if tokenizer.pad_token is None:
