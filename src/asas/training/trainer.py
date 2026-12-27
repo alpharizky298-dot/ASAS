@@ -13,7 +13,7 @@ from transformers import (
     Trainer,
     TrainingArguments,
 )
-from peft import LoraConfig, get_peft_model
+from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 
 
 class PromptDataset(Dataset):
@@ -25,7 +25,10 @@ class PromptDataset(Dataset):
             for line in stream:
                 if line.strip():
                     row = json.loads(line)
-                    text = f"### User\n{row['prompt'].strip()}\n\n### Assistant\n{row['response'].strip()}{tokenizer.eos_token or ''}"
+                    text = (
+                        f"### User\n{row['prompt'].strip()}\n\n"
+                        f"### Assistant\n{row['response'].strip()}{tokenizer.eos_token or ''}"
+                    )
                     self.rows.append(text)
 
     def __len__(self) -> int:
@@ -52,26 +55,36 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
+    use_4bit = bool(config.get("load_in_4bit", True))
     model_kwargs: dict[str, Any] = {"trust_remote_code": False}
-    if config.get("load_in_4bit", False):
+    if use_4bit:
         try:
             from transformers import BitsAndBytesConfig
         except ImportError as exc:
-            raise RuntimeError("4-bit training setup requires bitsandbytes.") from exc
-        model_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True)
+            raise RuntimeError("4-bit training requires compatible bitsandbytes.") from exc
+        model_kwargs["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
+        )
         model_kwargs["device_map"] = "auto"
 
     model = AutoModelForCausalLM.from_pretrained(model_id, **model_kwargs)
-    if config.get("load_in_4bit", False):
-        from peft import prepare_model_for_kbit_training
-        model = prepare_model_for_kbit_training(model)
+    if use_4bit:
+        model = prepare_model_for_kbit_training(
+            model,
+            use_gradient_checkpointing=bool(config.get("gradient_checkpointing", True)),
+        )
+    elif config.get("gradient_checkpointing", True):
+        model.gradient_checkpointing_enable()
 
     lora = config.get("lora", {})
     model = get_peft_model(
         model,
         LoraConfig(
-            r=int(lora.get("r", 16)),
-            lora_alpha=int(lora.get("alpha", 32)),
+            r=int(lora.get("r", 8)),
+            lora_alpha=int(lora.get("alpha", 16)),
             lora_dropout=float(lora.get("dropout", 0.05)),
             target_modules=lora.get("target_modules", ["q_proj", "k_proj", "v_proj", "o_proj"]),
             task_type="CAUSAL_LM",
@@ -79,7 +92,7 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
     )
     model.print_trainable_parameters()
 
-    dataset = PromptDataset(data_path, tokenizer, int(config.get("max_length", 1024)))
+    dataset = PromptDataset(data_path, tokenizer, int(config.get("max_length", 512)))
     if len(dataset) == 0:
         raise ValueError("No training records found.")
     output_dir = str(config.get("output_dir", "adapters/asas-lora"))
@@ -89,8 +102,9 @@ def run_training(config: dict[str, Any], data_path: str) -> None:
         learning_rate=float(config.get("learning_rate", 1e-4)),
         per_device_train_batch_size=int(config.get("per_device_train_batch_size", 1)),
         gradient_accumulation_steps=int(config.get("gradient_accumulation_steps", 8)),
-        logging_steps=int(config.get("logging_steps", 10)),
-        save_steps=int(config.get("save_steps", 100)),
+        gradient_checkpointing=bool(config.get("gradient_checkpointing", True)),
+        logging_steps=int(config.get("logging_steps", 5)),
+        save_steps=int(config.get("save_steps", 50)),
         max_steps=int(config.get("max_steps", -1)),
         save_total_limit=2,
         report_to="none",
