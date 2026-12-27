@@ -48,6 +48,6 @@ def test_split_refuses_held_out_benchmark_data(tmp_path):
         "split": "held_out",
         "benchmark_version": "core-v1",
     }
-    source.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    source.write_text(json.dumps(row) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="held-out benchmark"):
         split_jsonl(str(source), str(tmp_path / "out"))
