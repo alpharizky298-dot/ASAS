@@ -1,11 +1,13 @@
-# Set model_id only after reviewing the model card and license.
-# A 10 GB download target is approximate; quantization and packaging affect size.
-model_id: ""
+# First candidate; verify model card, revision, and runtime memory before use.
+model_id: "Qwen/Qwen3-4B"
 revision: "main"
 load_in_4bit: true
 device_map: "auto"
 torch_dtype: "auto"
 trust_remote_code: false
-max_new_tokens: 512
+max_new_tokens: 384
 temperature: 0.7
 top_p: 0.9
+
+# Optional 8B experiment only when the assigned GPU has sufficient memory:
+# model_id: "Qwen/Qwen3-8B"
