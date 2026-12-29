@@ -51,6 +51,7 @@ class InferenceEngine:
                 bnb_4bit_compute_dtype=torch.float16,
                 bnb_4bit_use_double_quant=True,
             )
+
         self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, trust_remote_code=False)
         if self._tokenizer.pad_token_id is None:
             self._tokenizer.pad_token = self._tokenizer.eos_token
@@ -61,13 +62,26 @@ class InferenceEngine:
         self.load()
         cfg = config or GenerationConfig()
         messages = [{"role": "user", "content": prompt}]
-        input_ids = self._tokenizer.apply_chat_template(
+
+        # Request a BatchEncoding explicitly, then extract its tensor fields.
+        # BatchEncoding itself has no .shape attribute; input_ids does.
+        encoded = self._tokenizer.apply_chat_template(
             messages,
             tokenize=True,
             add_generation_prompt=True,
             enable_thinking=False,
             return_tensors="pt",
-        ).to(self._model.device)
+            return_dict=True,
+        )
+        input_ids = encoded["input_ids"]
+        if not isinstance(input_ids, __import__("torch").Tensor):
+            input_ids = __import__("torch").as_tensor(input_ids)
+        input_ids = input_ids.to(self._model.device)
+
+        attention_mask = encoded.get("attention_mask")
+        if attention_mask is not None:
+            attention_mask = attention_mask.to(self._model.device)
+
         kwargs: dict[str, Any] = {
             "input_ids": input_ids,
             "max_new_tokens": cfg.max_new_tokens,
@@ -75,10 +89,13 @@ class InferenceEngine:
             "pad_token_id": self._tokenizer.pad_token_id,
             "eos_token_id": self._tokenizer.eos_token_id,
         }
+        if attention_mask is not None:
+            kwargs["attention_mask"] = attention_mask
         if cfg.temperature > 0:
             kwargs["temperature"] = cfg.temperature
             kwargs["top_p"] = cfg.top_p
+
         with __import__("torch").inference_mode():
             output = self._model.generate(**kwargs)
-        new_tokens = output[0][input_ids.shape[1]:]
+        new_tokens = output[0, input_ids.shape[-1]:]
         return self._tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
