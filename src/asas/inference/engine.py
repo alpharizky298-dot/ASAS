@@ -59,30 +59,36 @@ class InferenceEngine:
         self._model.eval()
 
     def generate(self, prompt: str, config: GenerationConfig | None = None) -> str:
+        import torch
+
         self.load()
         cfg = config or GenerationConfig()
         messages = [{"role": "user", "content": prompt}]
 
-        # Request a BatchEncoding explicitly, then extract its tensor fields.
-        # BatchEncoding itself has no .shape attribute; input_ids does.
-        encoded = self._tokenizer.apply_chat_template(
+        # Render the chat template to plain text first. Tokenize it in a separate
+        # call so Transformers never has to infer tensor shapes from BatchEncoding.
+        rendered_prompt = self._tokenizer.apply_chat_template(
             messages,
-            tokenize=True,
+            tokenize=False,
             add_generation_prompt=True,
             enable_thinking=False,
+        )
+        encoded = self._tokenizer(
+            rendered_prompt,
             return_tensors="pt",
-            return_dict=True,
+            return_attention_mask=True,
+            add_special_tokens=False,
         )
         input_ids = encoded["input_ids"]
-        if not isinstance(input_ids, __import__("torch").Tensor):
-            input_ids = __import__("torch").as_tensor(input_ids)
+        if not isinstance(input_ids, torch.Tensor):
+            input_ids = torch.as_tensor(input_ids)
         input_ids = input_ids.to(self._model.device)
 
         attention_mask = encoded.get("attention_mask")
         if attention_mask is not None:
             attention_mask = attention_mask.to(self._model.device)
 
-        kwargs: dict[str, Any] = {
+        generation_kwargs: dict[str, Any] = {
             "input_ids": input_ids,
             "max_new_tokens": cfg.max_new_tokens,
             "do_sample": cfg.temperature > 0,
@@ -90,12 +96,12 @@ class InferenceEngine:
             "eos_token_id": self._tokenizer.eos_token_id,
         }
         if attention_mask is not None:
-            kwargs["attention_mask"] = attention_mask
+            generation_kwargs["attention_mask"] = attention_mask
         if cfg.temperature > 0:
-            kwargs["temperature"] = cfg.temperature
-            kwargs["top_p"] = cfg.top_p
+            generation_kwargs["temperature"] = cfg.temperature
+            generation_kwargs["top_p"] = cfg.top_p
 
-        with __import__("torch").inference_mode():
-            output = self._model.generate(**kwargs)
+        with torch.inference_mode():
+            output = self._model.generate(**generation_kwargs)
         new_tokens = output[0, input_ids.shape[-1]:]
         return self._tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
