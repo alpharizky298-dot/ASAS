@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="ASAS_", env_file=".env", extra="ignore")
 
     model_id: str = ""
+    model_revision: str | None = None
     dry_run: bool = True
     device: str = "auto"
     dtype: str = "auto"
