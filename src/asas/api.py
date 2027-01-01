@@ -13,6 +13,7 @@ engine = InferenceEngine(
     model_id=settings.model_id,
     load_in_4bit=settings.load_in_4bit,
     device_map=settings.device,
+    revision=settings.model_revision,
 )
 
 
