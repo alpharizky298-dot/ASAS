@@ -11,12 +11,14 @@ class GenerationConfig:
     top_p: float = 0.9
 
     def __post_init__(self) -> None:
-        if isinstance(self.max_new_tokens, bool) or self.max_new_tokens < 1:
+        if type(self.max_new_tokens) is not int or self.max_new_tokens < 1:
             raise ValueError("max_new_tokens must be a positive integer.")
-        if not isinstance(self.max_new_tokens, int):
-            raise ValueError("max_new_tokens must be an integer.")
+        if isinstance(self.temperature, bool) or not isinstance(self.temperature, (int, float)):
+            raise ValueError("temperature must be a number between 0 and 2.")
         if not 0.0 <= self.temperature <= 2.0:
             raise ValueError("temperature must be between 0 and 2.")
+        if isinstance(self.top_p, bool) or not isinstance(self.top_p, (int, float)):
+            raise ValueError("top_p must be a number in the interval (0, 1].")
         if not 0.0 < self.top_p <= 1.0:
             raise ValueError("top_p must be in the interval (0, 1].")
 
@@ -86,6 +88,7 @@ class InferenceEngine:
         cfg = config or GenerationConfig()
         self.load()
         import torch
+
         messages = [{"role": "user", "content": prompt}]
 
         # Render the chat template to plain text first. Tokenize it in a separate
