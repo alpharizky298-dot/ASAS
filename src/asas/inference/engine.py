@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any
 
 
@@ -15,12 +16,12 @@ class GenerationConfig:
             raise ValueError("max_new_tokens must be a positive integer.")
         if isinstance(self.temperature, bool) or not isinstance(self.temperature, (int, float)):
             raise ValueError("temperature must be a number between 0 and 2.")
-        if not 0.0 <= self.temperature <= 2.0:
-            raise ValueError("temperature must be between 0 and 2.")
+        if not math.isfinite(self.temperature) or not 0.0 <= self.temperature <= 2.0:
+            raise ValueError("temperature must be finite and between 0 and 2.")
         if isinstance(self.top_p, bool) or not isinstance(self.top_p, (int, float)):
             raise ValueError("top_p must be a number in the interval (0, 1].")
-        if not 0.0 < self.top_p <= 1.0:
-            raise ValueError("top_p must be in the interval (0, 1].")
+        if not math.isfinite(self.top_p) or not 0.0 < self.top_p <= 1.0:
+            raise ValueError("top_p must be finite and in the interval (0, 1].")
 
 
 class InferenceEngine:
