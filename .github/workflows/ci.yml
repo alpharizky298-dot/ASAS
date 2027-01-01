@@ -33,8 +33,13 @@ jobs:
           notebook = json.loads(path.read_text(encoding="utf-8"))
           assert notebook["nbformat"] == 4
           assert notebook["cells"], "Notebook has no cells"
-          assert any("Qwen/Qwen3-4B" in "".join(cell.get("source", [])) for cell in notebook["cells"])
-          print(f"Notebook valid: {len(notebook['cells'])} cells")
+          code = ["".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code"]
+          assert any("Qwen/Qwen3-4B" in source for source in code), "Qwen3-4B model reference missing"
+          benchmark_cell = next((source for source in code if "prediction_file.write_text" in source), None)
+          assert benchmark_cell is not None, "Benchmark prediction writer missing"
+          assert "+ '\\\\n'" not in benchmark_cell, "JSONL writer contains a literal backslash-n"
+          assert "+ '\\n'" in benchmark_cell, "JSONL writer must append real newline characters"
+          print(f"Notebook valid: {len(notebook['cells'])} cells; benchmark JSONL writer checked")
           PY
       - name: Test
         run: pytest -q
