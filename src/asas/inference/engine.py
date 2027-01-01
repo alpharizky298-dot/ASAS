@@ -32,11 +32,15 @@ class InferenceEngine:
         load_in_4bit: bool = True,
         device_map: str = "auto",
         revision: str | None = None,
+        torch_dtype: str = "auto",
     ):
+        if torch_dtype not in {"auto", "float16", "bfloat16", "float32"}:
+            raise ValueError("torch_dtype must be auto, float16, bfloat16, or float32.")
         self.model_id = model_id
         self.load_in_4bit = load_in_4bit
         self.device_map = device_map
         self.revision = revision
+        self.torch_dtype = torch_dtype
         self._tokenizer: Any = None
         self._model: Any = None
 
@@ -58,6 +62,13 @@ class InferenceEngine:
         kwargs: dict[str, Any] = {"device_map": self.device_map, "trust_remote_code": False}
         if self.revision:
             kwargs["revision"] = self.revision
+        dtype_map = {
+            "auto": "auto",
+            "float16": torch.float16,
+            "bfloat16": torch.bfloat16,
+            "float32": torch.float32,
+        }
+        kwargs["torch_dtype"] = dtype_map[self.torch_dtype]
         if self.load_in_4bit:
             try:
                 from transformers import BitsAndBytesConfig
