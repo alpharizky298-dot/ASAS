@@ -10,14 +10,31 @@ class GenerationConfig:
     temperature: float = 0.7
     top_p: float = 0.9
 
+    def __post_init__(self) -> None:
+        if isinstance(self.max_new_tokens, bool) or self.max_new_tokens < 1:
+            raise ValueError("max_new_tokens must be a positive integer.")
+        if not isinstance(self.max_new_tokens, int):
+            raise ValueError("max_new_tokens must be an integer.")
+        if not 0.0 <= self.temperature <= 2.0:
+            raise ValueError("temperature must be between 0 and 2.")
+        if not 0.0 < self.top_p <= 1.0:
+            raise ValueError("top_p must be in the interval (0, 1].")
+
 
 class InferenceEngine:
     """Lazy-loading adapter for a compatible Hugging Face causal language model."""
 
-    def __init__(self, model_id: str, load_in_4bit: bool = True, device_map: str = "auto"):
+    def __init__(
+        self,
+        model_id: str,
+        load_in_4bit: bool = True,
+        device_map: str = "auto",
+        revision: str | None = None,
+    ):
         self.model_id = model_id
         self.load_in_4bit = load_in_4bit
         self.device_map = device_map
+        self.revision = revision
         self._tokenizer: Any = None
         self._model: Any = None
 
@@ -37,6 +54,8 @@ class InferenceEngine:
             raise RuntimeError("Install model dependencies: pip install -e '.[model]'") from exc
 
         kwargs: dict[str, Any] = {"device_map": self.device_map, "trust_remote_code": False}
+        if self.revision:
+            kwargs["revision"] = self.revision
         if self.load_in_4bit:
             try:
                 from transformers import BitsAndBytesConfig
@@ -52,17 +71,21 @@ class InferenceEngine:
                 bnb_4bit_use_double_quant=True,
             )
 
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, trust_remote_code=False)
+        tokenizer_kwargs: dict[str, Any] = {"trust_remote_code": False}
+        if self.revision:
+            tokenizer_kwargs["revision"] = self.revision
+        self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, **tokenizer_kwargs)
         if self._tokenizer.pad_token_id is None:
             self._tokenizer.pad_token = self._tokenizer.eos_token
         self._model = AutoModelForCausalLM.from_pretrained(self.model_id, **kwargs)
         self._model.eval()
 
     def generate(self, prompt: str, config: GenerationConfig | None = None) -> str:
-        import torch
-
-        self.load()
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError("prompt must be a non-empty string.")
         cfg = config or GenerationConfig()
+        self.load()
+        import torch
         messages = [{"role": "user", "content": prompt}]
 
         # Render the chat template to plain text first. Tokenize it in a separate
